@@ -1,0 +1,13 @@
+# Hauptanwendung
+streamlit>=1.28.0
+requests>=2.31.0
+
+# Audio-Verarbeitung
+numpy>=1.24.0
+
+# Optional: Piper-TTS (falls über pip installiert)
+# piper-tts>=1.2.0
+
+# Entwicklung und Tests (optional)
+# pytest>=7.4.0
+# pytest-mock>=3.11.0

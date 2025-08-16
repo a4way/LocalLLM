@@ -1,0 +1,12 @@
+# Dieses Verzeichnis ist für GGUF-Modelle bestimmt
+# 
+# Beispiel-Modelle (manuell herunterladen):
+# - llama-3.1-8b-instruct-Q4_K_M.gguf
+# - mistral-7b-instruct-Q4_K_M.gguf
+# - codellama-13b-instruct-Q3_K_M.gguf
+#
+# Download-Quellen:
+# - Hugging Face: https://huggingface.co/models?library=gguf
+# - Ollama Library: https://ollama.ai/library
+#
+# WICHTIG: Modelle NICHT committen (zu groß für Git)

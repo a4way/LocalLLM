@@ -1,0 +1,17 @@
+# Dieses Verzeichnis ist für Piper-Stimmen bestimmt
+#
+# Beispiel-Stimmen (manuell herunterladen):
+# - de_DE-kerstin.onnx + de_DE-kerstin.json
+# - de_DE-pavoque.onnx + de_DE-pavoque.json  
+# - en_US-amy.onnx + en_US-amy.json
+#
+# Download-Quelle:
+# https://huggingface.co/rhasspy/piper-voices
+#
+# Beispiel-Download (Kerstin, deutsch):
+# wget https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/kerstin/medium/de_DE-kerstin-medium.onnx
+# wget https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/kerstin/medium/de_DE-kerstin-medium.onnx.json
+#
+# Umbenennen zu:
+# de_DE-kerstin.onnx
+# de_DE-kerstin.json
