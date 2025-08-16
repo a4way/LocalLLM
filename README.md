@@ -55,17 +55,17 @@ pip install -r requirements.txt
 
 **GGUF-Modelle** (z.B. von Hugging Face):
 ```bash
-# Beispiel: Llama 3.1 8B Instruct Q4_K_M
+# Beispiel: Llama 3.1 8B Instruct Q5_K_M (getestet)
 # Lade das Modell herunter und lege es ab:
-# llm/models/llama-3.1-8b-instruct-Q4_K_M.gguf
+# llm/models/meta-llama-3.1-8b-instruct-abliterated.Q5_K_M.gguf
 ```
 
 **Piper-Stimmen** (z.B. von GitHub):
 ```bash
-# Beispiel: Deutsche Stimme "Kerstin"
+# Beispiel: Deutsche Stimme "Ramona" (getestet)
 # Lade herunter und lege ab:
-# tts/piper/voices/de_DE-kerstin.onnx
-# tts/piper/voices/de_DE-kerstin.json
+# tts/piper/voices/de_DE-ramona-low.onnx
+# tts/piper/voices/de_DE-ramona-low.onnx.json
 ```
 
 ### 3. LLM-Backend starten
@@ -73,15 +73,21 @@ pip install -r requirements.txt
 #### Option A: Ollama
 
 ```powershell
-# PowerShell (Windows)
+# PowerShell (Windows) - Automatische Erkennung
 cd scripts
-.\\run_ollama_local.ps1 -ModelName "llama-3.1-8b" -ModelFile "llama-3.1-8b-instruct-Q4_K_M.gguf"
+.\\run_ollama_local.ps1
+
+# ODER mit spezifischem Modell
+.\\run_ollama_local.ps1 -ModelName "meta-llama-3.1-8b-abliterated" -ModelFile "meta-llama-3.1-8b-instruct-abliterated.Q5_K_M.gguf"
 ```
 
 ```bash
-# Bash (Linux/macOS)
+# Bash (Linux/macOS) - Automatische Erkennung  
 cd scripts
-./run_ollama_local.sh "llama-3.1-8b" "llama-3.1-8b-instruct-Q4_K_M.gguf"
+./run_ollama_local.sh
+
+# ODER mit spezifischem Modell
+./run_ollama_local.sh "meta-llama-3.1-8b-abliterated" "meta-llama-3.1-8b-instruct-abliterated.Q5_K_M.gguf"
 ```
 
 #### Option B: llama.cpp
@@ -105,6 +111,12 @@ streamlit run app.py
 ```
 
 ## 🔧 Detaillierte Einrichtung
+
+### ⚠️ Wichtiger Hinweis: Modellnamen-Zuordnung
+
+Die App konvertiert automatisch GGUF-Dateinamen zu Ollama-Modellnamen:
+- `meta-llama-3.1-8b-instruct-abliterated.Q5_K_M.gguf` → `meta-llama-3.1-8b-abliterated:latest`
+- Andere Modelle werden automatisch angepasst
 
 ### Ollama-Setup
 
@@ -257,13 +269,27 @@ tts/piper/voices/
 
 ## 🐛 Troubleshooting
 
+### App zeigt keine LLM-Antworten
+```bash
+# 1. Prüfe ob Ollama läuft
+Invoke-WebRequest -Uri "http://127.0.0.1:11434/api/tags" -UseBasicParsing
+
+# 2. Prüfe verfügbare Modelle
+ollama list
+
+# 3. Teste Modell direkt
+ollama run meta-llama-3.1-8b-abliterated:latest "Test"
+
+# 4. Prüfe Modellname-Mapping in app.py (Zeile 282-283)
+```
+
 ### Ollama startet nicht
 ```bash
-# Service-Status prüfen
-curl http://127.0.0.1:11434/api/tags
+# Service-Status prüfen (PowerShell)
+Invoke-WebRequest -Uri "http://127.0.0.1:11434/api/tags" -UseBasicParsing
 
 # Ports prüfen
-netstat -an | grep 11434
+netstat -an | findstr 11434
 
 # Logs prüfen
 ollama logs

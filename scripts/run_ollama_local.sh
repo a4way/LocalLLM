@@ -2,8 +2,32 @@
 # Bash-Skript für lokales Ollama mit GGUF-Modellen
 # Erwartet: Ollama installiert und GGUF-Dateien in llm/models/
 
-MODEL_NAME=${1:-"llama-3.1-8b-instruct-Q4_K_M"}
-MODEL_FILE=${2:-"llama-3.1-8b-instruct-Q4_K_M.gguf"}
+# Automatische Modellerkennung wenn nicht angegeben
+if [ -z "$1" ] && [ -z "$2" ]; then
+    MODELS_DIR="../llm/models"
+    if [ -d "$MODELS_DIR" ]; then
+        AVAILABLE_MODEL=$(find "$MODELS_DIR" -name "*.gguf" -type f | head -n 1)
+        if [ -n "$AVAILABLE_MODEL" ]; then
+            MODEL_FILE=$(basename "$AVAILABLE_MODEL")
+            echo "🔍 Automatisch erkanntes Modell: $MODEL_FILE"
+        fi
+    fi
+fi
+
+MODEL_FILE=${2:-${MODEL_FILE:-"llama-3.1-8b-instruct-Q4_K_M.gguf"}}
+
+# Automatische Modellnamens-Generierung
+if [ -z "$1" ] && [ -n "$MODEL_FILE" ]; then
+    if [[ "$MODEL_FILE" == *"meta-llama-3.1-8b-instruct-abliterated"* ]]; then
+        MODEL_NAME="meta-llama-3.1-8b-abliterated"
+    else
+        # Fallback: ersten 3 Teile des Dateinamens verwenden
+        MODEL_NAME=$(echo "$MODEL_FILE" | sed 's/\.gguf$//' | cut -d'-' -f1-3)
+    fi
+    echo "🏷️ Generierter Modellname: $MODEL_NAME"
+fi
+
+MODEL_NAME=${1:-${MODEL_NAME:-"llama-3.1-8b-instruct-Q4_K_M"}}
 
 echo "🤖 Starte lokales Ollama mit GGUF-Modell..."
 

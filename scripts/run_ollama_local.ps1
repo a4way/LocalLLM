@@ -2,9 +2,36 @@
 # Erwartet: Ollama installiert und GGUF-Dateien in llm/models/
 
 param(
-    [string]$ModelName = "llama-3.1-8b-instruct-Q4_K_M",
-    [string]$ModelFile = "llama-3.1-8b-instruct-Q4_K_M.gguf"
+    [string]$ModelName = "",
+    [string]$ModelFile = ""
 )
+
+# Automatische Modellerkennung wenn nicht angegeben
+if (-not $ModelFile) {
+    $ModelsDir = "..\llm\models"
+    if (Test-Path $ModelsDir) {
+        $AvailableModels = Get-ChildItem -Path $ModelsDir -Filter "*.gguf" | Select-Object -First 1
+        if ($AvailableModels) {
+            $ModelFile = $AvailableModels.Name
+            Write-Host "🔍 Automatisch erkanntes Modell: $ModelFile" -ForegroundColor Cyan
+        }
+    }
+}
+
+# Automatische Modellnamens-Generierung
+if (-not $ModelName -and $ModelFile) {
+    if ($ModelFile -like "*meta-llama-3.1-8b-instruct-abliterated*") {
+        $ModelName = "meta-llama-3.1-8b-abliterated"
+    } else {
+        # Fallback: ersten 3 Teile des Dateinamens verwenden
+        $ModelName = ($ModelFile -replace "\.gguf$", "") -split "-" | Select-Object -First 3 | Join-String -Separator "-"
+    }
+    Write-Host "🏷️ Generierter Modellname: $ModelName" -ForegroundColor Cyan
+}
+
+# Fallback-Werte
+if (-not $ModelName) { $ModelName = "llama-3.1-8b-instruct-Q4_K_M" }
+if (-not $ModelFile) { $ModelFile = "llama-3.1-8b-instruct-Q4_K_M.gguf" }
 
 Write-Host "🤖 Starte lokales Ollama mit GGUF-Modell..." -ForegroundColor Green
 

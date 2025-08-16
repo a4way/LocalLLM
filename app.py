@@ -277,7 +277,18 @@ def get_available_models() -> List[str]:
 def initialize_llm_client(backend: str, model: str) -> LLMClient:
     """Initialisiert LLM-Client basierend auf Backend"""
     if backend == "Ollama":
-        client = OllamaClient("http://127.0.0.1:11434", model)
+        # Konvertiere GGUF-Dateiname zu Ollama-Modellname
+        if model.endswith('.gguf'):
+            if 'meta-llama-3.1-8b-instruct-abliterated' in model:
+                ollama_model = "meta-llama-3.1-8b-abliterated:latest"
+            else:
+                # Fallback: entferne .gguf und verwende ersten Teil
+                ollama_model = model.replace('.gguf', '').split('-')[0:3]
+                ollama_model = '-'.join(ollama_model) + ":latest"
+        else:
+            ollama_model = model
+            
+        client = OllamaClient("http://127.0.0.1:11434", ollama_model)
         if client.is_available():
             return client
     elif backend == "llama.cpp":
