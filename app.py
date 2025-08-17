@@ -15,7 +15,6 @@ import time
 import subprocess
 import wave
 import io
-import re
 from typing import Dict, Any, Optional, Generator, List
 
 
@@ -156,7 +155,7 @@ class PiperTTS:
     
     def __init__(self, voice_path: str = None):
         self.voice_path = voice_path or "tts/piper/voices/de_DE-kerstin.onnx"
-        self.config_path = voice_path.replace('.onnx', '.json') if voice_path else "tts/piper/voices/de_DE-kerstin.json"
+        self.config_path = voice_path + '.json' if voice_path else "tts/piper/voices/de_DE-kerstin.json"
     
     def is_available(self) -> bool:
         """Prüft ob Piper und Stimme verfügbar sind"""
@@ -178,55 +177,43 @@ class PiperTTS:
             return self._generate_mock_wav()
         
         try:
-            # Sätze trennen für bessere Aussprache
-            sentences = self._split_sentences(text)
-            audio_parts = []
+            # Verwende temporäre Datei für WAV-Ausgabe
+            import tempfile
+            with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as temp_file:
+                temp_path = temp_file.name
             
-            for sentence in sentences:
-                if sentence.strip():
-                    cmd = [
-                        "piper",
-                        "--model", self.voice_path,
-                        "--config", self.config_path,
-                        "--output-raw"
-                    ]
-                    
-                    if speed != 1.0:
-                        cmd.extend(["--length-scale", str(1.0/speed)])
-                    
-                    result = subprocess.run(cmd, input=sentence, text=True, 
-                                          capture_output=True, check=True)
-                    audio_parts.append(result.stdout.encode())
+            cmd = [
+                "piper",
+                "--model", self.voice_path,
+                "--config", self.config_path,
+                "--output-file", temp_path
+            ]
             
-            # Kombiniere Audio-Teile zu WAV
-            return self._create_wav_from_raw(b''.join(audio_parts))
+            if speed != 1.0:
+                cmd.extend(["--length-scale", str(1.0/speed)])
+            
+            # Führe Piper aus mit Text als Input
+            result = subprocess.run(cmd, input=text, text=True, 
+                                  capture_output=True, check=True)
+            
+            # Lese WAV-Datei zurück
+            with open(temp_path, 'rb') as wav_file:
+                audio_data = wav_file.read()
+            
+            # Lösche temporäre Datei
+            os.unlink(temp_path)
+            
+            return audio_data
             
         except Exception as e:
             st.error(f"TTS Fehler: {e}")
             return self._generate_mock_wav()
     
-    def _split_sentences(self, text: str) -> List[str]:
-        """Teilt Text in Sätze"""
-        # Einfache Satz-Trennung
-        sentences = re.split(r'[.!?]+', text)
-        return [s.strip() for s in sentences if s.strip()]
-    
-    def _create_wav_from_raw(self, raw_audio: bytes, sample_rate: int = 22050) -> bytes:
-        """Erstellt WAV-Datei aus Raw-Audio"""
-        buffer = io.BytesIO()
-        
-        with wave.open(buffer, 'wb') as wav_file:
-            wav_file.setnchannels(1)  # Mono
-            wav_file.setsampwidth(2)  # 16-bit
-            wav_file.setframerate(sample_rate)
-            wav_file.writeframes(raw_audio)
-        
-        return buffer.getvalue()
-    
+
     def _generate_mock_wav(self) -> bytes:
         """Generiert Mock-WAV für Tests"""
         # Erzeuge 1 Sekunde Stille als WAV
-        sample_rate = 22050
+        sample_rate = 16000
         duration = 1.0
         samples = int(sample_rate * duration)
         
@@ -272,6 +259,21 @@ def get_available_models() -> List[str]:
         models.append("llama-3.1-8b-instruct-Q4_K_M.gguf (Mock)")
     
     return models
+
+
+def prepare_messages_with_system_prompt(messages: List[Dict], system_prompt: str) -> List[Dict]:
+    """Fügt System-Prompt zu den Nachrichten hinzu falls noch nicht vorhanden"""
+    if not system_prompt.strip():
+        return messages
+    
+    # Prüfe ob bereits eine System-Message vorhanden ist
+    if messages and messages[0].get("role") == "system":
+        # Aktualisiere bestehende System-Message
+        messages[0]["content"] = system_prompt
+        return messages
+    else:
+        # Füge neue System-Message am Anfang hinzu
+        return [{"role": "system", "content": system_prompt}] + messages
 
 
 def initialize_llm_client(backend: str, model: str) -> LLMClient:
@@ -322,7 +324,41 @@ def main():
         available_models = get_available_models()
         model = st.selectbox("Modell", available_models, index=0)
         
+        # System-Prompt
+        st.subheader("💬 System-Prompt")
+        default_system_prompt = "Du bist ein hilfreicher AI-Assistent. Antworte auf Deutsch und sei präzise und höflich."
+        system_prompt = st.text_area(
+            "System-Prompt definieren:",
+            value=default_system_prompt,
+            height=100,
+            help="Der System-Prompt definiert das Verhalten und die Rolle des AI-Assistenten.",
+            placeholder="Gib hier deine Anweisungen für den AI-Assistenten ein..."
+        )
+        
+        # Beispiel-Prompts
+        with st.expander("📋 Beispiel-Prompts"):
+            col1, col2 = st.columns(2)
+            with col1:
+                if st.button("🧑‍💻 Code-Assistent", use_container_width=True):
+                    st.session_state.example_prompt = "Du bist ein erfahrener Programmierer und Code-Reviewer. Hilf bei der Entwicklung, erkläre Code verständlich und gib konstruktive Verbesserungsvorschläge. Antworte auf Deutsch."
+                if st.button("📚 Lehrer/Erklärer", use_container_width=True):
+                    st.session_state.example_prompt = "Du bist ein geduldiger Lehrer. Erkläre komplexe Themen einfach und verständlich, verwende Beispiele und gehe Schritt für Schritt vor. Antworte auf Deutsch."
+            with col2:
+                if st.button("✍️ Kreativer Schreiber", use_container_width=True):
+                    st.session_state.example_prompt = "Du bist ein kreativer Schriftsteller. Schreibe fantasievoll, inspirierend und mit lebendigen Beschreibungen. Hilf bei Geschichten, Gedichten und kreativen Texten. Antworte auf Deutsch."
+                if st.button("🔬 Wissenschaftler", use_container_width=True):
+                    st.session_state.example_prompt = "Du bist ein Wissenschaftler mit tiefem Fachwissen. Erkläre Sachverhalte präzise, nutze Fakten und gib fundierte Antworten. Sei objektiv und evidenzbasiert. Antworte auf Deutsch."
+        
+        # Übernehme Beispiel-Prompt falls gesetzt
+        if "example_prompt" in st.session_state:
+            system_prompt = st.session_state.example_prompt
+            del st.session_state.example_prompt
+            st.rerun()
+        
+        st.divider()
+        
         # LLM-Parameter
+        st.subheader("🎛️ Parameter")
         context_length = st.slider("Kontext-Länge", 1024, 8192, 4096, 512)
         temperature = st.slider("Temperatur", 0.1, 2.0, 0.7, 0.1)
         top_p = st.slider("Top-P", 0.1, 1.0, 0.9, 0.05)
@@ -343,6 +379,15 @@ def main():
         if st.button("🗑️ Chat löschen", use_container_width=True):
             st.session_state.messages = []
             st.rerun()
+        
+        # System-Prompt Änderung erkennen
+        if "current_system_prompt" not in st.session_state:
+            st.session_state.current_system_prompt = default_system_prompt
+        
+        if st.session_state.current_system_prompt != system_prompt:
+            st.session_state.current_system_prompt = system_prompt
+            if st.session_state.messages:  # Nur warnen wenn bereits Nachrichten vorhanden
+                st.warning("⚠️ System-Prompt geändert! Empfehlung: Chat löschen für beste Ergebnisse.")
     
     # Session State initialisieren
     if "messages" not in st.session_state:
@@ -366,6 +411,10 @@ def main():
     with col2:
         tts_status = "🟢 Verfügbar" if st.session_state.tts_client.is_available() else "🔴 Mock-Modus"
         st.info(f"TTS: {tts_status}")
+    
+    # System-Prompt Anzeige
+    with st.expander("💬 Aktueller System-Prompt", expanded=False):
+        st.markdown(f"```\n{system_prompt}\n```")
     
     # Chat-Verlauf anzeigen
     for message in st.session_state.messages:
@@ -397,7 +446,10 @@ def main():
                 "repeat_penalty": repeat_penalty
             }
             
-            for token in st.session_state.llm_client.generate_stream(st.session_state.messages, **llm_params):
+            # Bereite Nachrichten mit System-Prompt vor
+            messages_with_system = prepare_messages_with_system_prompt(st.session_state.messages, system_prompt)
+            
+            for token in st.session_state.llm_client.generate_stream(messages_with_system, **llm_params):
                 full_response += token
                 message_placeholder.markdown(full_response + "▌")
             
